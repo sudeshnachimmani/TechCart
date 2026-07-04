@@ -1,0 +1,100 @@
+{% extends 'base.html' %}
+
+{% block title %}Products{% endblock %}
+
+{% block content %}
+
+<div class="container mt-5">
+
+    <h2 class="text-center mb-4">Our Products</h2>
+
+    <!-- 🔍 SEARCH BAR -->
+    <form method="GET" class="mb-4">
+
+        <div class="input-group">
+
+            <input type="text"
+                   name="search"
+                   class="form-control"
+                   placeholder="Search products..."
+                   value="{{ search_query }}">
+
+            <button class="btn btn-primary" type="submit">
+                Search
+            </button>
+
+        </div>
+
+    </form>
+
+    <!-- CATEGORY FILTER -->
+    <div class="mb-4">
+
+        <a href="{% url 'products' %}" class="btn btn-dark">All</a>
+
+        {% for category in categories %}
+            <a href="?category={{ category.id }}" class="btn btn-outline-primary">
+                {{ category.name }}
+            </a>
+        {% endfor %}
+
+    </div>
+
+    <!-- PRODUCTS LIST -->
+    <div class="row">
+
+        {% for product in products %}
+
+        <div class="col-md-4 mb-4">
+
+            <div class="card shadow h-100">
+
+                {% if product.image %}
+                    <img src="{{ product.image.url }}" class="card-img-top" style="height:200px; object-fit:cover;">
+                {% else %}
+                    <img src="https://via.placeholder.com/300x200" class="card-img-top" style="height:200px; object-fit:cover;">
+                {% endif %}
+
+                <div class="card-body">
+
+                    <h4>{{ product.name }}</h4>
+
+                    <p><strong>Brand:</strong> {{ product.brand }}</p>
+
+                    <p><strong>Category:</strong> {{ product.category }}</p>
+
+                    <p>{{ product.description|truncatewords:15 }}</p>
+
+                    <h5 class="text-primary">₹{{ product.price }}</h5>
+
+                    <p><strong>Stock:</strong> {{ product.stock }}</p>
+
+                    {% if product.stock > 0 %}
+                        <p class="text-success"><strong>✔ In Stock</strong></p>
+                    {% else %}
+                        <p class="text-danger"><strong>✖ Out of Stock</strong></p>
+                    {% endif %}
+
+                    <a href="{% url 'product_detail' product.id %}" class="btn btn-primary w-100">
+                        View Details
+                    </a>
+
+                </div>
+
+            </div>
+
+        </div>
+
+        {% empty %}
+
+        <div class="col-12 text-center">
+            <h3>No Products Found</h3>
+        </div>
+
+        {% endfor %}
+
+    </div>
+
+</div>
+
+{% endblock %}

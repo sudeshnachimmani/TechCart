@@ -1,0 +1,75 @@
+{% extends 'base.html' %}
+
+{% block content %}
+
+<div class="container mt-5">
+
+    <h2 class="mb-4">Shopping Cart</h2>
+
+    {% if items %}
+
+    <table class="table table-bordered">
+
+        <thead>
+            <tr>
+                <th>Product</th>
+                <th>Price</th>
+                <th>Quantity</th>
+                <th>Total</th>
+                <th>Action</th>
+            </tr>
+        </thead>
+
+        <tbody>
+
+        {% for item in items %}
+
+            <tr>
+                <td>{{ item.product.name }}</td>
+
+                <td>₹{{ item.product.price }}</td>
+
+                <td>
+    <a href="{% url 'decrease_quantity' item.id %}" class="btn btn-sm btn-danger">-</a>
+
+    <strong>{{ item.quantity }}</strong>
+
+    <a href="{% url 'increase_quantity' item.id %}" class="btn btn-sm btn-success">+</a>
+</td>
+
+               <td>
+    ₹{{ item.total_price }}
+</td>
+
+                <td>
+                    <a href="{% url 'remove_from_cart' item.id %}" class="btn btn-danger">
+                        Remove
+                    </a>
+                </td>
+            </tr>
+
+        {% endfor %}
+
+        </tbody>
+
+    </table>
+
+    <h3 class="text-end">
+        Total Amount : ₹{{ total }}
+    </h3>
+
+    <div class="text-end mt-3">
+        <a href="{% url 'checkout' %}" class="btn btn-success">
+            Proceed to Checkout
+        </a>
+    </div>
+
+    {% else %}
+
+    <h3>Your cart is empty.</h3>
+
+    {% endif %}
+
+</div>
+
+{% endblock %}
