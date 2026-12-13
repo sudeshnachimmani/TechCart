@@ -1,75 +1,119 @@
+
 {% extends 'base.html' %}
 
 {% block content %}
 
 <div class="container mt-5">
 
-    <h2 class="mb-4">Shopping Cart</h2>
+    <h2 class="mb-4">My Shopping Cart</h2>
 
     {% if items %}
 
-    <table class="table table-bordered">
-
-        <thead>
-            <tr>
-                <th>Product</th>
-                <th>Price</th>
-                <th>Quantity</th>
-                <th>Total</th>
-                <th>Action</th>
-            </tr>
-        </thead>
-
-        <tbody>
-
         {% for item in items %}
-
-            <tr>
-                <td>{{ item.product.name }}</td>
-
-                <td>₹{{ item.product.price }}</td>
-
-                <td>
-    <a href="{% url 'decrease_quantity' item.id %}" class="btn btn-sm btn-danger">-</a>
-
-    <strong>{{ item.quantity }}</strong>
-
-    <a href="{% url 'increase_quantity' item.id %}" class="btn btn-sm btn-success">+</a>
-</td>
-
-               <td>
-    ₹{{ item.total_price }}
-</td>
-
-                <td>
-                    <a href="{% url 'remove_from_cart' item.id %}" class="btn btn-danger">
-                        Remove
-                    </a>
-                </td>
-            </tr>
-
+            {% if item.stock_unavailable %}
+                <div class="alert alert-warning">
+                    <strong>{{ item.product.name }}</strong>:
+                    Only {{ item.product.stock }} items are currently available.
+                    Your cart quantity is {{ item.quantity }}.
+                    Please update your quantity before checkout.
+                </div>
+            {% endif %}
         {% endfor %}
 
-        </tbody>
+        <div class="table-responsive">
+            <table class="table table-bordered align-middle">
 
-    </table>
+                <thead class="table-dark">
+                    <tr>
+                        <th>Product</th>
+                        <th>Price</th>
+                        <th>Quantity</th>
+                        <th>Total</th>
+                        <th>Action</th>
+                    </tr>
+                </thead>
 
-    <h3 class="text-end">
-        Total Amount : ₹{{ total }}
-    </h3>
+                <tbody>
+                    {% for item in items %}
+                    <tr>
+                        <td>
+                            {{ item.product.name }}
 
-    <div class="text-end mt-3">
-        <a href="{% url 'checkout' %}" class="btn btn-success">
-            Proceed to Checkout
-        </a>
-    </div>
+                            {% if item.stock_unavailable %}
+                                <span class="badge bg-danger">
+                                    Stock Unavailable
+                                </span>
+                            {% endif %}
+                        </td>
+
+                        <td>₹{{ item.product.price }}</td>
+
+                        <td>
+                            <div class="d-flex align-items-center gap-2">
+
+                                <form method="POST" action="{% url 'decrease_quantity' item.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-danger">-</button>
+                                </form>
+
+                                <strong>{{ item.quantity }}</strong>
+
+                                <form method="POST" action="{% url 'increase_quantity' item.id %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-sm btn-success">+</button>
+                                </form>
+
+                            </div>
+                        </td>
+
+                        <td>₹{{ item.total_price }}</td>
+
+                        <td>
+                            <form method="POST" action="{% url 'remove_from_cart' item.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger btn-sm">
+                                    Remove
+                                </button>
+                            </form>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+
+            </table>
+        </div>
+
+        <div class="text-end mt-4">
+            <h3>Grand Total: ₹{{ total }}</h3>
+
+            {% if items|length %}
+                {% with unavailable_count=0 %}
+                    {% for item in items %}
+                        {% if item.stock_unavailable %}
+                            {% with unavailable_count=unavailable_count|add:1 %}
+                            {% endwith %}
+                        {% endif %}
+                    {% endfor %}
+                {% endwith %}
+            {% endif %}
+
+            <a href="{% url 'checkout' %}" class="btn btn-success btn-lg mt-3">
+                Proceed to Checkout
+            </a>
+        </div>
 
     {% else %}
 
-    <h3>Your cart is empty.</h3>
+        <div class="alert alert-info">
+            Your shopping cart is empty.
+        </div>
+
+        <a href="{% url 'products' %}" class="btn btn-primary">
+            Continue Shopping
+        </a>
 
     {% endif %}
 
 </div>
 
-{% endblock %}
+{% endblock content %}

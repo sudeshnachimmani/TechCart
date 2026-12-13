@@ -1,6 +1,7 @@
+
 from django.shortcuts import render, get_object_or_404, redirect
-from django.contrib.auth.decorators import login_required
-from django.db.models import Avg
+from django.db.models import Avg, Count
+from django.core.paginator import Paginator
 
 from .models import Product, Category, Review
 from .forms import ReviewForm
@@ -13,129 +14,142 @@ def home(request):
 def products(request):
 
     category_id = request.GET.get("category")
-    search_query = request.GET.get("search")
 
-    products = Product.objects.all()
+    search_query = (
+        request.GET.get("search")
+        or request.GET.get("q", "")
+    ).strip()
+
+    sort_by = request.GET.get("sort", "")
+
+    product_list = (
+        Product.objects
+        .select_related("category")
+        .all()
+        .order_by("id")
+    )
 
     # Filter by category
     if category_id:
-        products = products.filter(category_id=category_id)
+        try:
+            category_id = int(category_id)
+            product_list = product_list.filter(
+                category_id=category_id
+            )
+        except ValueError:
+            category_id = ""
 
-    # 🔍 SEARCH FEATURE (ADD THIS PART)
+    # Search products by name
     if search_query:
-        products = products.filter(name__icontains=search_query)
+        product_list = product_list.filter(
+            name__icontains=search_query
+        )
+
+    # Sort products
+    sort_options = {
+        "price_low": "price",
+        "price_high": "-price",
+        "name": "name",
+    }
+
+    if sort_by in sort_options:
+        product_list = product_list.order_by(
+            sort_options[sort_by],
+            "id"
+        )
+
+    # Pagination: 8 products per page
+    paginator = Paginator(product_list, 8)
+
+    page_number = request.GET.get("page")
+    page_obj = paginator.get_page(page_number)
 
     categories = Category.objects.all()
 
+    # Preserve filters when changing pages
+    query_params = request.GET.copy()
+    query_params.pop("page", None)
+
     return render(request, "products.html", {
-        "products": products,
+        "products": page_obj,
+        "page_obj": page_obj,
         "categories": categories,
-        "search_query": search_query
+        "search_query": search_query,
+        "sort_by": sort_by,
+        "selected_category": category_id,
+        "query_params": query_params,
     })
-@login_required
+
+
 def product_detail(request, product_id):
 
     product = get_object_or_404(Product, id=product_id)
 
-    # ✅ Get existing review of this user (for update instead of duplicate)
-    existing_review = Review.objects.filter(
-        product=product,
-        user=request.user
-    ).first()
+    # Find the logged-in user's existing review
+    existing_review = None
 
-    # All reviews
-    reviews = Review.objects.filter(product=product)
+    if request.user.is_authenticated:
+        existing_review = Review.objects.filter(
+            product=product,
+            user=request.user
+        ).first()
 
-    # Average rating
-    average = reviews.aggregate(Avg("rating"))
+    # Get all reviews for this product
+    reviews = (
+        Review.objects
+        .filter(product=product)
+        .select_related("user")
+        .order_by("-created_at")
+    )
 
-    # Handle review form submission
+    # Calculate average rating and review count
+    review_summary = reviews.aggregate(
+        average_rating=Avg("rating"),
+        total_reviews=Count("id")
+    )
+
+    # Handle review submission
     if request.method == "POST":
 
-        form = ReviewForm(request.POST)
+        if not request.user.is_authenticated:
+            return redirect("login")
+
+        form = ReviewForm(
+            request.POST,
+            instance=existing_review
+        )
 
         if form.is_valid():
 
-            # ✅ If review already exists → UPDATE it
-            if existing_review:
-                existing_review.rating = form.cleaned_data["rating"]
-                existing_review.comment = form.cleaned_data["comment"]
-                existing_review.save()
+            review = form.save(commit=False)
+            review.user = request.user
+            review.product = product
+            review.save()
 
-            # ✅ Else CREATE new review
-            else:
-                review = form.save(commit=False)
-                review.user = request.user
-                review.product = product
-                review.save()
-
-            return redirect("product_detail", product.id)
+            return redirect(
+                "product_detail",
+                product_id=product.id
+            )
 
     else:
+
+    # Load existing review into the form
+     if existing_review:
+        form = ReviewForm(
+            instance=existing_review,
+            initial={
+                "rating": existing_review.rating,
+                "comment": existing_review.comment,
+            }
+        )
+     else:
         form = ReviewForm()
 
     return render(request, "product_detail.html", {
         "product": product,
         "reviews": reviews,
-        "average": average["rating__avg"],
-        "form": form
-    })
-
-def add_to_cart(request, product_id):
-
-    cart = request.session.get("cart", {})
-
-    product_id_str = str(product_id)
-
-    if product_id_str in cart:
-        cart[product_id_str] += 1
-    else:
-        cart[product_id_str] = 1
-
-    request.session["cart"] = cart
-
-    return redirect("cart")
-
-def cart(request):
-
-    cart = request.session.get("cart", {})
-
-    products = []
-    total = 0
-
-    for product_id, quantity in cart.items():
-
-        product = get_object_or_404(Product, id=product_id)
-
-        product.quantity = quantity
-        product.total_price = product.price * quantity
-
-        total += product.total_price
-        products.append(product)
-
-    return render(request, "cart.html", {
-        "products": products,
-        "total": total
-    })
-
-
-def checkout(request):
-
-    cart = request.session.get("cart", {})
-
-    if not cart:
-        return redirect("cart")
-
-    total = 0
-
-    for product_id, quantity in cart.items():
-
-        product = Product.objects.get(id=product_id)
-        total += product.price * quantity
-
-    # clear cart after order
-    request.session["cart"] = {}
-
-    return render(request, "checkout.html", {
-        "total": total
+        "average": review_summary["average_rating"],
+        "review_count": review_summary["total_reviews"],
+        "form": form,
+        "existing_review": existing_review,
     })

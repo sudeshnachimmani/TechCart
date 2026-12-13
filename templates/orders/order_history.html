@@ -1,48 +1,72 @@
+
 {% extends 'base.html' %}
 
 {% block content %}
 
-<div class="container mt-5">
+<div class="container mt-5 mb-5">
 
     <h2 class="mb-4">My Orders</h2>
 
     {% if orders %}
 
-    <table class="table table-bordered">
+    <div class="table-responsive">
 
-        <thead>
-            <tr>
-                <th>Order ID</th>
-                <th>Total Amount</th>
-                <th>Order Date</th>
-            </tr>
-        </thead>
+        <table class="table table-bordered table-hover align-middle">
 
-        <tbody>
+            <thead class="table-dark">
+                <tr>
+                    <th>Order ID</th>
+                    <th>Total Amount</th>
+                    <th>Order Date</th>
+                    <th>Action</th>
+                </tr>
+            </thead>
 
-        {% for order in orders %}
+            <tbody>
 
-            <tr>
-                <td>
-    <a href="{% url 'order_detail' order.id %}">
-        Order #{{ order.id }}
-    </a>
-</td>
-                <td>₹{{ order.total }}</td>
-                <td>{{ order.created_at }}</td>
-            </tr>
+                {% for order in orders %}
 
-        {% endfor %}
+                <tr>
 
-        </tbody>
+                    <td>
+                        #{{ order.id }}
+                    </td>
 
-    </table>
+                    <td>
+                        ₹{{ order.total|floatformat:2 }}
+                    </td>
+
+                    <td>
+                        {{ order.created_at|date:"d M Y, g:i A" }}
+                    </td>
+
+                    <td>
+                        <a href="{% url 'order_detail' order.id %}"
+                           class="btn btn-primary btn-sm">
+                            View Details
+                        </a>
+                    </td>
+
+                </tr>
+
+                {% endfor %}
+
+            </tbody>
+
+        </table>
+
+    </div>
 
     {% else %}
 
     <div class="alert alert-info">
         You haven't placed any orders yet.
+        Start shopping to place your first order!
     </div>
+
+    <a href="{% url 'product_list' %}" class="btn btn-primary">
+        Continue Shopping
+    </a>
 
     {% endif %}
 

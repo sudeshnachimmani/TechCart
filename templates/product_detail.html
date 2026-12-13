@@ -1,128 +1,289 @@
+
 {% extends 'base.html' %}
+
+{% block title %}{{ product.name }}{% endblock %}
 
 {% block content %}
 
 <div class="container mt-5">
+
+    <!-- PRODUCT DETAILS -->
 
     <div class="row">
 
         <div class="col-md-5">
 
             {% if product.image %}
-                <img src="{{ product.image.url }}" class="img-fluid rounded shadow">
+
+                <img
+                    src="{{ product.image.url }}"
+                    class="img-fluid rounded shadow"
+                    alt="{{ product.name }}"
+                    style="max-height: 400px; width: 100%; object-fit: contain;"
+                >
+
             {% else %}
-                <h4>No Image Available</h4>
+
+                <div class="bg-light rounded p-5 text-center">
+                    <h5>No Image Available</h5>
+                </div>
+
             {% endif %}
 
         </div>
+
 
         <div class="col-md-7">
 
             <h2>{{ product.name }}</h2>
+
             <hr>
 
-            <h4>Brand: {{ product.brand }}</h4>
+            <h5>Brand: {{ product.brand }}</h5>
 
-            <h5>Category: {{ product.category }}</h5>
+            <h6>Category: {{ product.category }}</h6>
 
-            <h3 class="text-success">₹{{ product.price }}</h3>
-            <p>
+            <h3 class="text-success mt-3">
+                ₹{{ product.price }}
+            </h3>
 
-⭐ Average Rating :
 
-{% if average %}
-{{ average|floatformat:1 }}/5
-{% else %}
-No Ratings Yet
-{% endif %}
+            <!-- AVERAGE RATING -->
 
-</p>
+            <div class="mb-3">
+
+                <strong>Customer Rating:</strong>
+
+                {% if average %}
+
+                    <span class="text-warning">
+                        ⭐ {{ average|floatformat:1 }}/5
+                    </span>
+
+                    <span class="text-muted">
+                        ({{ review_count }}
+                        {% if review_count == 1 %}
+                            review
+                        {% else %}
+                            reviews
+                        {% endif %})
+                    </span>
+
+                {% else %}
+
+                    <span class="text-muted">
+                        No Ratings Yet
+                    </span>
+
+                {% endif %}
+
+            </div>
+
 
             <p>{{ product.description }}</p>
 
-            <h5>Stock: {{ product.stock }}</h5>
+            <h6>
+                Stock Available: {{ product.stock }}
+            </h6>
+
+
+            <!-- ADD TO CART -->
 
             {% if product.stock > 0 %}
-                <a href="{% url 'add_to_cart' product.id %}" class="btn btn-success btn-lg">
-                    Add to Cart
-                </a>
+
+                <form method="POST" action="{% url 'add_to_cart' product.id %}">
+
+                    {% csrf_token %}
+
+                    <button
+                        type="submit"
+                        class="btn btn-success btn-lg"
+                    >
+                        Add to Cart
+                    </button>
+
+                </form>
+
             {% else %}
+
                 <button class="btn btn-secondary btn-lg" disabled>
                     Out of Stock
                 </button>
+
             {% endif %}
 
         </div>
 
     </div>
 
-    <hr class="mt-5">
 
-    <h3>Write a Review</h3>
+    <hr class="my-5">
 
-    <form method="POST">
-        {% csrf_token %}
 
-        <div class="mb-3">
-            <label class="form-label">Rating</label>
+    <!-- REVIEW FORM -->
 
-            <select name="rating" class="form-control" required>
-                <option value="">Select Rating</option>
-                <option value="5">⭐⭐⭐⭐⭐ (5)</option>
-                <option value="4">⭐⭐⭐⭐ (4)</option>
-                <option value="3">⭐⭐⭐ (3)</option>
-                <option value="2">⭐⭐ (2)</option>
-                <option value="1">⭐ (1)</option>
-            </select>
-        </div>
+    <h3>
+        {% if existing_review %}
+            Edit Your Review
+        {% else %}
+            Write a Review
+        {% endif %}
+    </h3>
 
-        <div class="mb-3">
-            <label class="form-label">Comment</label>
 
-            <textarea
-                name="comment"
-                rows="4"
-                class="form-control"
-                placeholder="Write your review..."
-                required></textarea>
-        </div>
+    {% if user.is_authenticated %}
 
-        <button type="submit" class="btn btn-primary">
-            Submit Review
-        </button>
+        <form method="POST">
 
-    </form>
+            {% csrf_token %}
 
-    <hr>
+            <!-- RATING -->
 
-    <h3>Customer Reviews</h3>
+            <div class="mb-3">
+
+                <label class="form-label">
+                    Rating
+                </label>
+
+                <select
+                    name="rating"
+                    class="form-select"
+                    required
+                >
+
+                    <option value="">
+                        Select Rating
+                    </option>
+
+                    <option value="5"
+                        {% if form.rating.value|stringformat:"s" == "5" %}selected{% endif %}>
+                        ⭐⭐⭐⭐⭐ (5)
+                    </option>
+
+                    <option value="4"
+                        {% if form.rating.value|stringformat:"s" == "4" %}selected{% endif %}>
+                        ⭐⭐⭐⭐ (4)
+                    </option>
+
+                    <option value="3"
+                        {% if form.rating.value|stringformat:"s" == "3" %}selected{% endif %}>
+                        ⭐⭐⭐ (3)
+                    </option>
+
+                    <option value="2"
+                        {% if form.rating.value|stringformat:"s" == "2" %}selected{% endif %}>
+                        ⭐⭐ (2)
+                    </option>
+
+                    <option value="1"
+                        {% if form.rating.value|stringformat:"s" == "1" %}selected{% endif %}>
+                        ⭐ (1)
+                    </option>
+
+                </select>
+
+                {% for error in form.rating.errors %}
+                    <div class="text-danger small">
+                        {{ error }}
+                    </div>
+                {% endfor %}
+
+            </div>
+
+
+            <!-- COMMENT -->
+
+            <div class="mb-3">
+
+                <label class="form-label">
+                    Comment
+                </label>
+
+                <textarea
+                    name="comment"
+                    rows="4"
+                    class="form-control"
+                    placeholder="Write your review..."
+                    required
+                >{{ form.comment.value|default_if_none:"" }}</textarea>
+
+                {% for error in form.comment.errors %}
+                    <div class="text-danger small">
+                        {{ error }}
+                    </div>
+                {% endfor %}
+
+            </div>
+
+
+            <button type="submit" class="btn btn-primary">
+
+                {% if existing_review %}
+                    Update Review
+                {% else %}
+                    Submit Review
+                {% endif %}
+
+            </button>
+
+        </form>
+
+    {% else %}
+
+        <p>
+            Please
+            <a href="{% url 'login' %}">login</a>
+            to write a review.
+        </p>
+
+    {% endif %}
+
+
+    <hr class="my-4">
+
+
+    <!-- CUSTOMER REVIEWS -->
+
+    <h3>
+        Customer Reviews ({{ review_count }})
+    </h3>
+
 
     {% for review in reviews %}
 
-    <div class="card mb-3">
+        <div class="card mb-3 shadow-sm">
 
-        <div class="card-body">
+            <div class="card-body">
 
-            <h5>{{ review.user.username }}</h5>
+                <h5>
+                    {{ review.user.username }}
+                </h5>
 
-            <p>
-                <strong>Rating:</strong>
-                ⭐ {{ review.rating }}/5
-            </p>
+                <p class="mb-2">
 
-            <p>{{ review.comment }}</p>
+                    <strong>Rating:</strong>
 
-            <small class="text-muted">
-                {{ review.created_at }}
-            </small>
+                    <span class="text-warning">
+                        ⭐ {{ review.rating }}/5
+                    </span>
+
+                </p>
+
+                <p>{{ review.comment }}</p>
+
+                <small class="text-muted">
+                    {{ review.created_at|date:"d M Y, h:i A" }}
+                </small>
+
+            </div>
 
         </div>
 
-    </div>
-
     {% empty %}
 
-    <p>No reviews yet.</p>
+        <p class="text-muted">
+            No reviews yet. Be the first to review this product!
+        </p>
 
     {% endfor %}
 
